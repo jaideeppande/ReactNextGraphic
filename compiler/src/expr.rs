@@ -603,7 +603,18 @@ impl<'a> Compiler<'a> {
             }
             Remainder => Ok(val(format!("std::fmod({}, {})", self.num(&b.left)?, self.num(&b.right)?), Ty::Num)),
             Exponential => Ok(val(format!("std::pow({}, {})", self.num(&b.left)?, self.num(&b.right)?), Ty::Num)),
-            _ => err(b.span, format!("the operator `{}` is not supported", b.operator.as_str())),
+            BitwiseOR | BitwiseAnd | BitwiseXOR | ShiftLeft | ShiftRight | ShiftRightZeroFill => {
+                let f = match b.operator {
+                    BitwiseOR => "bitOr",
+                    BitwiseAnd => "bitAnd",
+                    BitwiseXOR => "bitXor",
+                    ShiftLeft => "shiftLeft",
+                    ShiftRight => "shiftRight",
+                    _ => "shiftRightZero",
+                };
+                Ok(val(format!("rng::{f}({}, {})", self.num(&b.left)?, self.num(&b.right)?), Ty::Num))
+            }
+            In | Instanceof => err(b.span, format!("the operator `{}` is not supported", b.operator.as_str())),
         }
     }
 
@@ -797,6 +808,15 @@ impl<'a> Compiler<'a> {
 
     fn call(&mut self, c: &'a CallExpression<'a>, expected: Option<&Ty>, in_chain: bool) -> R<Val> {
         if let Some(path) = self.path(&c.callee) {
+            let name = path.rsplit('.').next().unwrap();
+            if name.strip_prefix("use").is_some_and(|r| r.starts_with(|c: char| c.is_ascii_uppercase())) {
+                if !self.in_scope() {
+                    return err(c.span, "hooks can only be called inside a component");
+                }
+                if self.conditional() {
+                    return err(c.span, format!("{name} must be called at the top level of a component, not in a condition, loop or callback"));
+                }
+            }
             if let Some(v) = self.builtin_call(&path, c, expected)? {
                 return Ok(v);
             }
@@ -1124,10 +1144,6 @@ impl<'a> Compiler<'a> {
             },
             None => None,
         };
-        let hook = path.strip_prefix("use").is_some_and(|r| r.starts_with(|c: char| c.is_ascii_uppercase()));
-        if hook && !self.in_scope() {
-            return err(c.span, "hooks can only be called inside a component");
-        }
         let v = match path {
             "useState" => {
                 let a = args_exact(c, 0, 1)?;
@@ -1315,7 +1331,7 @@ impl<'a> Compiler<'a> {
             }
             "StyleSheet.create" => return err(c.span, "StyleSheet.create must be assigned to a const at module level"),
             "fetch" => return err(c.span, "networking is not supported yet"),
-            _ if hook && self.imported(&c.callee) => return err(c.span, format!("the hook '{path}' is not supported yet")),
+            _ if path.starts_with("use") && self.imported(&c.callee) => return err(c.span, format!("the hook '{path}' is not supported yet")),
             _ if self.imported(&c.callee) => return err(c.span, format!("'{path}' is not supported")),
             _ if matches!(path.split('.').next(), Some("Math" | "Object" | "JSON" | "Promise" | "Date" | "Number" | "Array" | "console")) => {
                 return err(c.span, format!("'{path}' is not supported"));

@@ -147,11 +147,12 @@ struct Engine::Impl {
   std::unique_ptr<Instance> tree;
   Instance* rendering = nullptr;
   std::vector<Instance*> dirty;
-  struct QueuedEffect { Instance* owner; std::function<void()> run; };
+  struct QueuedEffect { Instance* owner; detail::EffectHook* hook; };
   std::vector<QueuedEffect> effects;
   uint64_t renders = 0;
   void invalidate(Instance* i);
   void mountRoot();
+  void runEffects();
   void flushRenders();
   bool update(Instance& i, const Node& next);  // true: host children changed
   bool renderComponent(Instance& i);

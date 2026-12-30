@@ -184,8 +184,16 @@ std::string numberToString(double v) {
 
 String toFixed(double v, double digits) {
   if (!std::isfinite(v)) return numberToString(v);
-  char buf[400];
-  std::snprintf(buf, sizeof buf, "%.*f", int(std::clamp(digits, 0.0, 60.0)), v);
+  const int d = int(std::clamp(digits, 0.0, 100.0));
+  char buf[440];
+  // JavaScript rounds exact ties away from zero, printf to even. Only a multiple of
+  // 2^-(d+1) can be a tie, and those print exactly with d+1 digits.
+  const double scaled = std::ldexp(v, d + 1);
+  if (scaled == std::trunc(scaled)) {
+    const int n = std::snprintf(buf, sizeof buf, "%.*f", d + 1, v);
+    if (buf[n - 1] == '5') v = std::nextafter(v, v < 0 ? -INFINITY : INFINITY);
+  }
+  std::snprintf(buf, sizeof buf, "%.*f", d, v);
   return buf;
 }
 
@@ -222,6 +230,12 @@ double math::random() {
 double dateNow() {
   using namespace std::chrono;
   return double(duration_cast<milliseconds>(system_clock::now().time_since_epoch()).count());
+}
+
+int32_t toInt32(double v) {
+  if (!std::isfinite(v)) return 0;
+  const double wrapped = std::fmod(std::trunc(v), 4294967296.0);  // in (-2^32, 2^32)
+  return int32_t(uint32_t(int64_t(wrapped)));
 }
 
 }  // namespace rng

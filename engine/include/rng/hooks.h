@@ -18,7 +18,6 @@ struct Hook {
 Hook* nextHook(const std::function<std::unique_ptr<Hook>()>& create);
 Instance* currentInstance();
 void invalidate(Instance* instance);
-void queueEffect(Instance* instance, std::function<void()> run);
 
 template <class H, class Make>
 H& hook(Make make) {
@@ -132,6 +131,7 @@ using Cleanup = Fn<void()>;
 namespace detail {
 struct EffectHook : Hook {
   Cleanup cleanup;
+  std::function<Cleanup()> pending;  // set from render until the effect runs
   void unmount() override {
     if (cleanup) std::exchange(cleanup, {})();
   }
@@ -140,15 +140,10 @@ template <class Deps>
 struct EffectHookWithDeps : EffectHook {
   std::optional<Deps> deps;
 };
-inline void scheduleEffect(EffectHook& h, std::function<Cleanup()> effect) {
-  queueEffect(currentInstance(), [&h, effect = std::move(effect)] {
-    h.unmount();
-    h.cleanup = effect();
-  });
-}
+void scheduleEffect(EffectHook& h, std::function<Cleanup()> effect);
 }  // namespace detail
 
-// Effects run after the frame's tree has been committed and laid out.
+// Effects run after the frame's tree has been committed and laid out, children before parents.
 template <class... D>
 void useEffect(std::function<Cleanup()> effect, const std::tuple<D...>& deps) {
   using H = detail::EffectHookWithDeps<std::tuple<D...>>;

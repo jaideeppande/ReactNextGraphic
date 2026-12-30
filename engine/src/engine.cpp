@@ -148,11 +148,7 @@ bool Engine::frame(double now) {
     if (e.layoutDirty) e.layout();
     if (e.effects.empty() && e.dirty.empty()) break;
     if (pass == 50) panic("too many re-renders: an effect sets state on every render");
-    while (!e.effects.empty()) {
-      const auto run = std::move(e.effects.front().run);
-      e.effects.erase(e.effects.begin());
-      run();
-    }
+    if (!e.effects.empty()) e.runEffects();
   }
   if (!e.paintDirty) return false;
   e.paint();

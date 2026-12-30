@@ -98,7 +98,8 @@ void Engine::Impl::touch(const Touch& t) {
   }
   if (t.id != p.id) return;
 
-  if (t.phase == Touch::Phase::Move) {
+  // The release counts as movement too: on a busy device it may be the only sample after Down.
+  if (t.phase != Touch::Phase::Cancel) {
     if (!p.scrolling) {
       const float dx = std::fabs(t.x - p.startX), dy = std::fabs(t.y - p.startY);
       for (RenderNode* s : p.scrollers) {
@@ -106,7 +107,10 @@ void Engine::Impl::touch(const Touch& t) {
         if (s->scroll.max <= 0 || (horizontal ? dx : dy) < kSlop || (horizontal ? dx < dy : dy < dx)) continue;
         p.scrolling = s;
         p.grabOffset = s->scroll.offset;
-        p.grabPos = horizontal ? t.x : t.y;
+        // Scrolling starts at the slop boundary, however far this first sample is past it.
+        const float start = horizontal ? p.startX : p.startY;
+        p.grabPos = start + std::copysign(kSlop, (horizontal ? t.x : t.y) - start);
+        p.samples.push_back({p.startTime, start});
         if (p.press) {
           RenderNode* n = std::exchange(p.press, nullptr);
           setPressed(n, false);
@@ -125,7 +129,7 @@ void Engine::Impl::touch(const Touch& t) {
         setPressed(p.press, inside);
       }
     }
-    return;
+    if (t.phase == Touch::Phase::Move) return;
   }
 
   // Up or Cancel. Clear the pointer first: handlers may tear down the tree.

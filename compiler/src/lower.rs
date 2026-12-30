@@ -142,6 +142,8 @@ struct Cx {
     boxed: HashSet<String>,
     loop_vars: HashSet<String>,
     in_switch: bool,
+    /// Blocks around the current statement, up to the outermost function.
+    blocks: usize,
 }
 
 pub struct Compiler<'a> {
@@ -713,10 +715,11 @@ impl<'a> Compiler<'a> {
         }
     }
 
-    /// Anonymous object types are shared by structure.
+    /// Anonymous object types are shared by structure. `({ finished }: { finished: boolean })`
+    /// is how animation callbacks are written, so the runtime's type for that counts as one.
     pub fn anonymous(&mut self, fields: Vec<Field>) -> Ty {
         let same = |a: &ObjectTy| {
-            a.label.starts_with('{')
+            (a.label.starts_with('{') || a.label == "EndResult" && a.builtin)
                 && a.fields.len() == fields.len()
                 && a.fields.iter().zip(&fields).all(|(x, y)| x.name == y.name && x.ty == y.ty)
         };
@@ -1315,6 +1318,10 @@ impl<'a> Compiler<'a> {
     pub fn in_scope(&self) -> bool {
         !self.cx.rets.is_empty()
     }
+    /// Inside a nested block or function, where hooks are not allowed.
+    pub fn conditional(&self) -> bool {
+        self.cx.blocks > 0 || self.cx.rets.len() > 1
+    }
 
     /// Declares a local holding `x` and returns the C++ for it.
     fn declare_local(&mut self, name: &str, x: Val, mutable: bool, span: Span) -> R<String> {
@@ -1326,7 +1333,7 @@ impl<'a> Compiler<'a> {
             return err(span, format!("'{name}' changes while a function captures it; copy it to a const inside the loop first"));
         }
         let (code, decl) = if boxed {
-            (format!("{cpp}.get()"), format!("const rng::Box<{t}> {cpp}({});\n", x.code))
+            (format!("{cpp}.get()"), format!("const rng::Box<{t}> {cpp}{{{}}};\n", x.code))
         } else {
             (cpp.clone(), format!("{}{t} {cpp} = {};\n", if mutable { "" } else { "const " }, x.code))
         };
@@ -1504,10 +1511,12 @@ impl<'a> Compiler<'a> {
 
     fn block(&mut self, s: &'a Statement<'a>) -> R<String> {
         self.cx.scopes.push(HashMap::new());
+        self.cx.blocks += 1;
         let r = match s {
             Statement::BlockStatement(b) => self.statements(&b.body),
             s => self.statement(s),
         };
+        self.cx.blocks -= 1;
         self.cx.scopes.pop();
         Ok(format!("{{\n{}}}", r?))
     }

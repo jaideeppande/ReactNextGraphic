@@ -38,9 +38,9 @@ float shadow_coverage(vec2 p, vec2 half_size, float radius, float sigma) {
 
 float coverage(float distance, float pixel) { return clamp(0.5 - distance / pixel, 0.0, 1.0); }
 
-// Everything is in local units except `device`, clips (device pixels). `pixel` is the
+// Everything is in local units except `device_pos` and clips (device pixels). `pixel` is the
 // size of a device pixel in local units. Returns premultiplied color.
-vec4 shade(float mode, vec2 local, vec2 half_size, vec2 device, float pixel, float sigma,
+vec4 shade(float mode, vec2 local, vec2 half_size, vec2 device_pos, float pixel, float sigma,
            vec4 radii, vec4 border, vec4 fill, vec4 stroke, vec4 clip_rect, vec4 round_clip,
            vec4 round_radii, float glyph, vec4 image) {
   vec4 color;
@@ -65,9 +65,9 @@ vec4 shade(float mode, vec2 local, vec2 half_size, vec2 device, float pixel, flo
     color = vec4(fill.rgb * fill.a, fill.a) * shadow_coverage(local, half_size, radius, sigma);
   }
   vec2 clip_half = (clip_rect.zw - clip_rect.xy) * 0.5;
-  color *= coverage(rounded_box(device - clip_rect.xy - clip_half, clip_half, vec4(0.0, 0.0, 0.0, 0.0)), 1.0);
+  color *= coverage(rounded_box(device_pos - clip_rect.xy - clip_half, clip_half, vec4(0.0, 0.0, 0.0, 0.0)), 1.0);
   vec2 round_half = (round_clip.zw - round_clip.xy) * 0.5;
-  return color * coverage(rounded_box(device - round_clip.xy - round_half, round_half, round_radii), 1.0);
+  return color * coverage(rounded_box(device_pos - round_clip.xy - round_half, round_half, round_radii), 1.0);
 }
 )";
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds and runs ReactNextGraphic apps.
 set -euo pipefail
+export CC="${CC:-clang}" CXX="${CXX:-clang++}"  # see CMakeLists.txt
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 usage() {

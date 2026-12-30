@@ -35,8 +35,26 @@ detail::Hook* detail::nextHook(const std::function<std::unique_ptr<Hook>()>& cre
 
 Instance* detail::currentInstance() { return Engine::Impl::current().rendering; }
 void detail::invalidate(Instance* i) { Engine::Impl::current().invalidate(i); }
-void detail::queueEffect(Instance* i, std::function<void()> run) {
-  Engine::Impl::current().effects.push_back({i, std::move(run)});
+void detail::scheduleEffect(EffectHook& h, std::function<Cleanup()> effect) {
+  auto& e = Engine::Impl::current();
+  if (!h.pending) e.effects.push_back({e.rendering, &h});  // else rendered twice in one frame: the last one wins
+  h.pending = std::move(effect);
+}
+
+void Engine::Impl::runEffects() {
+  // React's order: children before parents, and all cleanups before any effect.
+  std::unordered_map<const Instance*, size_t> order;
+  const std::function<void(const Instance&)> visit = [&](const Instance& i) {
+    for (const auto& c : i.children) visit(*c);
+    order.emplace(&i, order.size());
+  };
+  visit(*tree);
+  auto queue = std::exchange(effects, {});
+  std::stable_sort(queue.begin(), queue.end(),
+                   [&](const QueuedEffect& a, const QueuedEffect& b) { return order[a.owner] < order[b.owner]; });
+  // Neither step can unmount anything: state changes only mark components dirty.
+  for (const QueuedEffect& q : queue) q.hook->unmount();
+  for (const QueuedEffect& q : queue) q.hook->cleanup = std::exchange(q.hook->pending, {})();
 }
 
 // ---------------------------------------------------------------- reconciliation
@@ -164,10 +182,10 @@ bool Engine::Impl::reconcileChildren(Instance& parent, const std::vector<Node>& 
 }
 
 void Engine::Impl::unmount(Instance& i) {
-  for (auto& c : i.children) unmount(*c);
   std::erase_if(effects, [&](const QueuedEffect& e) { return e.owner == &i; });
   std::erase(dirty, &i);
   for (auto& h : i.hooks) h->unmount();
+  for (auto& c : i.children) unmount(*c);
 }
 
 static void collectHosts(Instance& i, std::vector<RenderNode*>& out) {

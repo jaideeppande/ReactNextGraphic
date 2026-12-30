@@ -340,4 +340,13 @@ double min(double a, R... r) { ((a = (double(r) < a || std::isnan(double(r))) ? 
 
 double dateNow();
 
+// Bitwise operators work on 32-bit integers, as in JavaScript.
+int32_t toInt32(double v);
+inline double bitOr(double a, double b) { return toInt32(a) | toInt32(b); }
+inline double bitAnd(double a, double b) { return toInt32(a) & toInt32(b); }
+inline double bitXor(double a, double b) { return toInt32(a) ^ toInt32(b); }
+inline double shiftLeft(double a, double b) { return int32_t(uint32_t(toInt32(a)) << (toInt32(b) & 31)); }
+inline double shiftRight(double a, double b) { return toInt32(a) >> (toInt32(b) & 31); }
+inline double shiftRightZero(double a, double b) { return uint32_t(toInt32(a)) >> (toInt32(b) & 31); }
+
 }  // namespace rng
