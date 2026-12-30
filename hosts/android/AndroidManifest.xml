@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.rng">
+  <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+  <!-- hasCode=false: the package contains no Java, Kotlin or JavaScript. -->
+  <application android:hasCode="false" android:label="RNG" android:extractNativeLibs="false">
+    <activity
+        android:name="android.app.NativeActivity"
+        android:exported="true"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
+        android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|uiMode|fontScale">
+      <meta-data android:name="android.app.lib_name" android:value="rngapp" />
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>

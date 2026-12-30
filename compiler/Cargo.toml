@@ -1,0 +1,14 @@
+[package]
+name = "rngc"
+version = "0.1.0"
+edition = "2024"
+description = "Compiles React Native TSX ahead of time to C++ for the ReactNextGraphic engine"
+license = "MIT"
+
+[dependencies]
+oxc_allocator = "0.165.1"
+oxc_ast = "0.165.1"
+oxc_ast_visit = "0.165.1"
+oxc_parser = "0.165.1"
+oxc_span = "0.165.1"
+oxc_syntax = "0.165.1"
