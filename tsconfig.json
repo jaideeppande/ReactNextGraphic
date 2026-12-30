@@ -1,0 +1,15 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "jsx": "react-native",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "customConditions": ["react-native"],
+    "target": "es2022",
+    "lib": ["es2022"],
+    "types": ["react", "react-native"],
+    "skipLibCheck": true
+  },
+  "include": ["examples", "tests/behavior", "tests/golden"]
+}

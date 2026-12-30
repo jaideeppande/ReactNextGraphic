@@ -123,8 +123,8 @@ function run() {
   while (total > 14) total--;
   num('loops', total, 14);
   num('recursion', fib(15), 610);
-  eq('truthy', '' || 'fallback', 'fallback');
-  num('nullish', 0 ?? 5, 0);
+  eq('truthy', s.slice(0, 0) || 'fallback', 'fallback');
+  num('nullish', (a.find(x => x > 9) ?? 0), 0);
   num('logical', 0 || 5, 5);
 
   // Discriminated unions and imports.

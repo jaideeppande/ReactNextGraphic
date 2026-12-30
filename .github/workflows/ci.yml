@@ -20,6 +20,14 @@ jobs:
           path: build/tests/*.png
           if-no-files-found: ignore
 
+  # Apps and tests are valid against React Native's own type definitions.
+  types:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci --ignore-scripts
+      - run: npm run types
+
   android:
     runs-on: ubuntu-24.04
     steps:
